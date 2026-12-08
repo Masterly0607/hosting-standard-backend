@@ -1,20 +1,55 @@
-name: Build and Push Docker Image
+name: Bank-Style CI Pipeline
 
+# កំណត់ឱ្យរត់ស្វ័យប្រវត្តិ រាល់ពេលមាន git push ចូល branch "main"
 on:
   push:
     branches: ["main"]
 
+# សិទ្ធិសម្រាប់ GitHub Actions (អានកូដ + សរសេរ Image ចូល Packages ghcr.io)
 permissions:
   contents: read
   packages: write
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest # បើកម៉ាស៊ីន Ubuntu ហ្វ្រី ១ គ្រឿងនៅលើ Cloud GitHub
     steps:
+      # ជំហាន ១: ទាញកូដរបស់យើងពី GitHub ចូលម៉ាស៊ីន Ubuntu
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # ជំហាន ២: ដំឡើង Node.js v20 ដើម្បីរត់ Unit Tests
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      # ជំហាន ៣: ដំឡើង Libraries តាម lock file ហើយរត់ Jest Unit Tests (បើ Fail គឺឈប់ភ្លាម!)
+      - name: Run Unit Tests
+        run: |
+          npm ci
+          npm test
+
+      # ជំហាន ៤: Build Docker Image ទុកក្នុងម៉ាស៊ីន Ubuntu សិន (មិនទាន់ Push ទៅ Registry ទេ)
+      - name: Build Docker image locally for scanning
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true   # ទុក Image នៅក្នុង Docker របស់ម៉ាស៊ីន Ubuntu ដើម្បីឱ្យ Trivy Scan បាន
+          push: false
+          tags: ghcr.io/masterly0607/hosting-standard-backend:${{ github.sha }} # Tag តាម Commit Hash
+
+      # ជំហាន ៥: ស្កេន Security (X-Ray) រកមើលប្រហោង HIGH & CRITICAL ក្នុង Image
+      - name: Scan Docker image for vulnerabilities (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ghcr.io/masterly0607/hosting-standard-backend:${{ github.sha }}
+          format: "table"
+          exit-code: "0"          # 0 = Print របាយការណ៍សិន (ដាក់ "1" បើចង់ Block មិនឱ្យ Push ពេលមានប្រហោង)
+          severity: "HIGH,CRITICAL"
+
+      # ជំហាន ៦: Login ចូល GitHub Container Registry (ghcr.io) ដោយប្រើ Token ហ្វ្រីរបស់ GitHub
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
@@ -22,9 +57,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push Docker image
+      # ជំហាន ៧: Push Image ទៅទុកលើ ghcr.io ជាមួយ Tag Commit Hash (និង latest)
+      - name: Push versioned Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          tags: ghcr.io/masterly0607/hosting-standard-backend:latest
+          tags: |
+            ghcr.io/masterly0607/hosting-standard-backend:${{ github.sha }}
+            ghcr.io/masterly0607/hosting-standard-backend:latest
