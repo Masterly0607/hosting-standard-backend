@@ -42,7 +42,7 @@ jobs:
 
       # ជំហាន ៥: ស្កេន Security (X-Ray) រកមើលប្រហោង HIGH & CRITICAL ក្នុង Image
       - name: Scan Docker image for vulnerabilities (Trivy)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ghcr.io/masterly0607/hosting-standard-backend:${{ github.sha }}
           format: "table"
