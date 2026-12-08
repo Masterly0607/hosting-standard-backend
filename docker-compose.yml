@@ -1,0 +1,33 @@
+services:
+  db:
+    image: mariadb:10.6
+    container_name: lab-mariadb
+    restart: always
+    
+    # create one user in db name "root" with password "rootpassword" and a database named lab_db
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD} 
+      MARIADB_DATABASE: ${DB_NAME}
+
+    ports:
+      - "3307:3306"
+    volumes:
+      - lab_db_data:/var/lib/mysql
+
+  api:
+    build: .
+    container_name: lab-express-api
+    restart: always
+    ports:
+      - "4000:4000"
+    environment:
+      APP_ENV: ${APP_ENV}
+      DB_HOST: ${DB_HOST} # This is the service name of the database container, which allows the API container to connect to the database using Docker's internal networking.
+      DB_USER: ${DB_USER}  
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+    depends_on:
+      - db
+
+volumes:
+  lab_db_data:
